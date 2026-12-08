@@ -1,7 +1,7 @@
 FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
 WORKDIR /app
-# Bun images are never re-pushed, so pull Debian's security fixes here (zlib1g CVE-2026-85091, libzstd1 CVE-2026-124851)
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 && rm -rf /var/lib/apt/lists/*
+# Bun images are never re-pushed, so pull all of Debian's security fixes here; later DSAs need only a no_cache redeploy
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --with-new-pkgs && rm -rf /var/lib/apt/lists/*
 COPY package.json bun.lockb ./
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --production --backend=copyfile
 COPY . .
