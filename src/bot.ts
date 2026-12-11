@@ -1,11 +1,12 @@
 import { Bot, type Context } from 'grammy'
 import { config } from './config'
-import { addMessage, ensureChat, getChatInfo, recentMessages } from './db'
+import { addMessage, ensureChat, getChatInfo, recentMessages, updateMessageContent } from './db'
 import { streamSummaryMessages } from './ai'
 import { summaryFailureMessage } from './summaryFailure'
 import { resolveSummaryWindow } from './summaryArgs'
 import { renderSummaryHtml, fitTelegramHtml } from './htmlSafe'
 import { buildMessageLink, type ChatMetadata } from './links'
+import { stripSpoilers } from './spoilers'
 
 export const botCommands = [
   { command: 'start', description: 'Show how the summarizer works' },
@@ -76,7 +77,7 @@ export function createBot() {
       return
     }
 
-    const content = messageContent(ctx)
+    const content = messageContent(ctx.message)
     if (!content) {
       return
     }
@@ -93,6 +94,16 @@ export function createBot() {
       messageDate: ctx.message.date,
       threadId: topicThreadId(ctx),
     })
+  })
+
+  // Edits can add a spoiler after the fact, so the stored copy follows the latest version.
+  // Live locations arrive as an edit every few seconds and never carry text, so they are skipped.
+  bot.on('edited_message', (ctx) => {
+    const message = ctx.editedMessage
+    const content = isGroup(ctx) && !ctx.from?.is_bot && !('location' in message) ? messageContent(message) : null
+    if (content) {
+      updateMessageContent(ctx.chat.id, message.message_id, content.kind, content.text)
+    }
   })
 
   return bot
@@ -128,7 +139,7 @@ async function sendSummary(ctx: Context) {
     })
     placeholderMessageId = placeholder.message_id
 
-    const summaryRequest = String(ctx.match ?? '').trim()
+    const summaryRequest = summaryRequestText(ctx)
     const window = resolveSummaryWindow(summaryRequest, Math.floor(Date.now() / 1000), {
       defaultMessages: config.SUMMARY_DEFAULT_MESSAGES,
       maxMessages: config.SUMMARY_MAX_MESSAGES,
@@ -233,24 +244,31 @@ function chatTitle(ctx: Context) {
   return 'title' in ctx.chat! && ctx.chat.title ? ctx.chat.title : String(ctx.chat!.id)
 }
 
-function messageContent(ctx: Context): { kind: string; text: string } | null {
-  const message = ctx.message
-  if (!message) {
-    return null
-  }
+type IncomingMessage = NonNullable<Context['message']>
 
+// grammY's ctx.match is a suffix of the command message, so spoilers in it are stripped in place.
+function summaryRequestText(ctx: Context) {
+  const match = String(ctx.match ?? '')
+  const message = ctx.message
+  const full = message?.text ?? message?.caption ?? ''
+  const entities = message?.text ? message.entities : message?.caption_entities
+  return stripSpoilers(full, entities, full.length - match.length).trim()
+}
+
+// Spoilers are stripped before trimming: entity offsets refer to the untrimmed text.
+function messageContent(message: IncomingMessage): { kind: string; text: string } | null {
   if ('text' in message && message.text) {
-    return { kind: 'text', text: message.text.trim() }
+    return { kind: 'text', text: stripSpoilers(message.text, message.entities).trim() }
   }
   if ('caption' in message && message.caption) {
-    return { kind: mediaKind(message), text: message.caption.trim() }
+    return { kind: mediaKind(message), text: stripSpoilers(message.caption, message.caption_entities).trim() }
   }
 
   const kind = mediaKind(message)
   return kind === 'unknown' ? null : { kind, text: '[' + kind + ']' }
 }
 
-function mediaKind(message: NonNullable<Context['message']>) {
+function mediaKind(message: IncomingMessage) {
   if ('photo' in message) return 'photo'
   if ('video' in message) return 'video'
   if ('animation' in message) return 'animation'

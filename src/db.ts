@@ -111,6 +111,16 @@ export function addMessage(params: {
   )
 }
 
+// Only rewrites a row we already stored; an upsert would make an old edited message look newest.
+export function updateMessageContent(chatId: number, telegramMessageId: number, kind: string, text: string) {
+  db.query(`UPDATE messages SET kind = ?, text = ? WHERE chat_id = ? AND telegram_message_id = ?`).run(
+    kind,
+    text,
+    chatId,
+    telegramMessageId
+  )
+}
+
 export function getChatInfo(chatId: number): ChatInfo | null {
   const row = db
     .query(

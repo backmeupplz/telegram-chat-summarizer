@@ -9,7 +9,7 @@ await setBotCommandMenu(bot)
 await startWithHandover(
   bot,
   {
-    allowed_updates: ['message', 'my_chat_member'],
+    allowed_updates: ['message', 'edited_message', 'my_chat_member'],
     onStart: () => console.log(`Starting Telegram chat summarizer bot as @${me.username ?? me.id}`),
   },
   () => {

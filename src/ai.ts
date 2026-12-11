@@ -521,6 +521,7 @@ function buildSummaryPrompt(params: SummaryParams) {
     'Include open questions or follow-ups only when present.',
     'When referencing a specific message, include a compact link like <a href="URL">ref</a> using only the URLs provided in the prompt.',
     'Do not invent links.',
+    'The text [spoiler] marks content its author hid behind a spoiler. Never guess, reconstruct, or hint at what it hides.',
     '',
     'Messages:',
     lines.join('\n'),
