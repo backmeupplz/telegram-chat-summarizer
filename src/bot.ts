@@ -1,4 +1,4 @@
-import { Bot, InlineKeyboard, type Context } from 'grammy'
+import { Bot, type Context } from 'grammy'
 import { config } from './config'
 import { addMessage, ensureChat, getChatInfo, recentMessages, updateMessageContent } from './db'
 import { streamSummaryMessages } from './ai'
@@ -32,17 +32,6 @@ const SUMMARY_MIN_FIRST_EDIT_CHARS = 40
 const TELEGRAM_TEXT_LIMIT = 3900
 const TELEGRAM_HTML_LIMIT = 4096
 
-const plaintextUrl =
-  'https://getplaintext.org/?utm_source=chad-summary&utm_medium=telegram&utm_campaign=help-chad-summary'
-
-// Private chats only: in groups the bot is an admin tool
-const plaintextButton = (ctx: Context) => ({
-  reply_markup:
-    ctx.chat?.type === 'private'
-      ? new InlineKeyboard().url('🔐 Post-quantum password manager', plaintextUrl)
-      : undefined,
-})
-
 export function createBot() {
   const bot = new Bot(config.TELEGRAM_BOT_TOKEN)
 
@@ -50,14 +39,14 @@ export function createBot() {
     if (isGroup(ctx)) {
       registerChat(ctx)
     }
-    await ctx.reply(helpText, plaintextButton(ctx))
+    await ctx.reply(helpText)
   })
 
   bot.command('help', async (ctx) => {
     if (isGroup(ctx)) {
       registerChat(ctx)
     }
-    await ctx.reply(helpText, plaintextButton(ctx))
+    await ctx.reply(helpText)
   })
 
   bot.command('summary', async (ctx) => {
